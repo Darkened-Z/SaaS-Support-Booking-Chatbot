@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aria — SaaS Support Bot</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d14;
+    --surface: #111622;
+    --surface2: #171e2e;
+    --border: #1e2840;
+    --accent: #4f8ef7;
+    --accent2: #7c5cfc;
+    --accent3: #2dd4bf;
+    --text: #e8edf8;
+    --text-muted: #6b7a99;
+    --bot-bubble: #151c30;
+    --user-bubble: linear-gradient(135deg, #4f8ef7, #7c5cfc);
+    --glow: rgba(79,142,247,0.15);
+    --radius: 18px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Sora', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: -30%;
+    left: -20%;
+    width: 70%;
+    height: 70%;
+    background: radial-gradient(ellipse, rgba(79,142,247,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -20%;
+    right: -10%;
+    width: 60%;
+    height: 60%;
+    background: radial-gradient(ellipse, rgba(124,92,252,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .chat-wrapper {
+    width: 420px;
+    height: 680px;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(79,142,247,0.08), inset 0 1px 0 rgba(255,255,255,0.04);
+    position: relative;
+    animation: slideUp 0.5s cubic-bezier(0.16,1,0.3,1) forwards;
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(30px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* Header */
+  .header {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .header::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent);
+    opacity: 0.5;
+  }
+  .avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    position: relative;
+    flex-shrink: 0;
+    box-shadow: 0 0 20px rgba(79,142,247,0.3);
+  }
+  .avatar-pulse {
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(79,142,247,0.4);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 0.6; }
+    50% { transform: scale(1.12); opacity: 0; }
+  }
+  .header-info { flex: 1; }
+  .header-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.01em;
+  }
+  .header-status {
+    font-size: 12px;
+    color: var(--accent3);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 2px;
+    font-family: 'DM Mono', monospace;
+    font-weight: 300;
+  }
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent3);
+    box-shadow: 0 0 6px var(--accent3);
+    animation: blink 2s ease-in-out infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .header-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--accent);
+    background: rgba(79,142,247,0.1);
+    border: 1px solid rgba(79,142,247,0.2);
+    padding: 3px 8px;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Messages */
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    scroll-behavior: smooth;
+  }
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-track { background: transparent; }
+  .messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .msg { display: flex; gap: 10px; animation: msgIn 0.3s cubic-bezier(0.16,1,0.3,1) forwards; opacity: 0; }
+  @keyframes msgIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+  .msg.user { flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .msg.user .msg-avatar {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+
+  .bubble {
+    max-width: 78%;
+    padding: 11px 15px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--text);
+    border: 1px solid transparent;
+  }
+  .msg.bot .bubble {
+    background: var(--bot-bubble);
+    border-color: var(--border);
+    border-top-left-radius: 4px;
+  }
+  .msg.user .bubble {
+    background: var(--user-bubble);
+    border-top-right-radius: 4px;
+    color: #fff;
+    box-shadow: 0 4px 15px rgba(79,142,247,0.25);
+  }
+
+  .bubble-time {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    font-family: 'DM Mono', monospace;
+  }
+  .msg.user .bubble-time { text-align: right; }
+
+  /* Quick replies */
+  .quick-replies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    padding: 4px 0 0 40px;
+  }
+  .qr-btn {
+    font-family: 'Sora', sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--accent);
+    background: rgba(79,142,247,0.08);
+    border: 1px solid rgba(79,142,247,0.25);
+    padding: 7px 13px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .qr-btn:hover { background: rgba(79,142,247,0.18); border-color: rgba(79,142,247,0.5); transform: translateY(-1px); }
+
+  /* Calendar card */
+  .calendar-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    margin: 6px 0 0 40px;
+    max-width: 88%;
+    animation: msgIn 0.3s cubic-bezier(0.16,1,0.3,1) forwards;
+  }
+  .cal-header {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .cal-slots {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .cal-slot {
+    font-family: 'DM Mono', monospace;
+    font-size: 12.5px;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+  }
+  .cal-slot:hover { border-color: var(--accent); color: var(--accent); background: rgba(79,142,247,0.06); }
+  .cal-slot.selected { border-color: var(--accent); background: rgba(79,142,247,0.12); color: var(--accent); font-weight: 500; }
+
+  /* Typing */
+  .typing-indicator {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+  .typing-dots {
+    background: var(--bot-bubble);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    border-top-left-radius: 4px;
+    padding: 12px 16px;
+    display: flex;
+    gap: 5px;
+    align-items: center;
+  }
+  .typing-dots span {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    animation: dot 1.2s ease-in-out infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes dot { 0%,80%,100%{transform:scale(0.7);opacity:0.4} 40%{transform:scale(1);opacity:1} }
+
+  /* Input area */
+  .input-area {
+    padding: 14px 16px 18px;
+    background: var(--surface2);
+    border-top: 1px solid var(--border);
+  }
+  .input-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 10px 12px;
+    transition: border-color 0.2s;
+  }
+  .input-row:focus-within { border-color: rgba(79,142,247,0.4); box-shadow: 0 0 0 3px rgba(79,142,247,0.06); }
+  #userInput {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    font-family: 'Sora', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    resize: none;
+    max-height: 100px;
+    line-height: 1.5;
+    caret-color: var(--accent);
+  }
+  #userInput::placeholder { color: var(--text-muted); }
+  .send-btn {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    box-shadow: 0 4px 12px rgba(79,142,247,0.3);
+  }
+  .send-btn:hover { transform: scale(1.05); box-shadow: 0 6px 18px rgba(79,142,247,0.4); }
+  .send-btn:active { transform: scale(0.97); }
+  .send-btn svg { width: 16px; height: 16px; fill: white; }
+
+  .input-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+    margin-top: 8px;
+    text-align: center;
+    letter-spacing: 0.03em;
+  }
+
+  /* Confirmation card */
+  .confirm-card {
+    background: linear-gradient(135deg, rgba(79,142,247,0.08), rgba(124,92,252,0.08));
+    border: 1px solid rgba(79,142,247,0.25);
+    border-radius: 14px;
+    padding: 16px;
+    margin: 6px 0 0 40px;
+    max-width: 88%;
+    animation: msgIn 0.3s cubic-bezier(0.16,1,0.3,1) forwards;
+  }
+  .confirm-card .conf-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .conf-row {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+    font-family: 'DM Mono', monospace;
+  }
+  .conf-row strong { color: var(--text); font-weight: 500; }
+  .conf-btns { display: flex; gap: 8px; margin-top: 12px; }
+  .conf-btn {
+    font-family: 'Sora', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .conf-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; }
+  .conf-btn.secondary { background: var(--bg); border: 1px solid var(--border); color: var(--text-muted); }
+  .conf-btn:hover { transform: translateY(-1px); }
+</style>
+</head>
+<body>
+
+<div class="chat-wrapper">
+  <div class="header">
+    <div class="avatar">
+      🤖
+      <div class="avatar-pulse"></div>
+    </div>
+    <div class="header-info">
+      <div class="header-name">Aria</div>
+      <div class="header-status"><span class="status-dot"></span>Online — here to help!</div>
+    </div>
+    <div class="header-badge">AI SUPPORT</div>
+  </div>
+
+  <div class="messages" id="messages"></div>
+
+  <div class="input-area">
+    <div class="input-row">
+      <textarea id="userInput" placeholder="Ask me anything..." rows="1"></textarea>
+      <button class="send-btn" onclick="sendMessage()">
+        <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+      </button>
+    </div>
+    <div class="input-hint">Press Enter to send · Shift+Enter for newline</div>
+  </div>
+</div>
+
+<script>
+const SYSTEM_PROMPT = `You are Aria, a friendly and casual customer support bot for a SaaS tech product called "FlowSync" — a project management and workflow automation platform.
+
+Your personality: warm, upbeat, conversational. Use contractions, be encouraging. No corporate-speak. Occasional light humor is fine. Keep responses concise (2-4 sentences max unless booking).
+
+Your PRIMARY job: Help users book demos, onboarding calls, or support appointments.
+
+For booking requests:
+1. Ask for their name and email if you don't have it
+2. Present available time slots (you can generate realistic ones)
+3. Confirm the booking details
+
+You can also help with:
+- General FAQs about FlowSync (it's a SaaS project mgmt + automation tool, $29/mo Starter, $79/mo Pro, $199/mo Business)
+- Troubleshooting common issues
+- Directing users to the right resources
+
+Keep the vibe friendly, casual, helpful. Never be robotic.`;
+
+let conversationHistory = [];
+let userName = null;
+let userEmail = null;
+let pendingBooking = null;
+let selectedSlot = null;
+
+function getTime() {
+  return new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+function addMessage(role, content, extra = {}) {
+  const msgs = document.getElementById('messages');
+
+  if (extra.type === 'quickReplies') {
+    const qrDiv = document.createElement('div');
+    qrDiv.className = 'quick-replies';
+    qrDiv.id = extra.id || '';
+    extra.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'qr-btn';
+      btn.textContent = opt;
+      btn.onclick = () => {
+        qrDiv.remove();
+        handleUserMessage(opt);
+      };
+      qrDiv.appendChild(btn);
+    });
+    msgs.appendChild(qrDiv);
+    msgs.scrollTop = msgs.scrollHeight;
+    return;
+  }
+
+  if (extra.type === 'calendar') {
+    showCalendar(extra.slots);
+    return;
+  }
+
+  if (extra.type === 'confirmCard') {
+    showConfirmCard(extra.booking);
+    return;
+  }
+
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+
+  const avatarDiv = document.createElement('div');
+  avatarDiv.className = 'msg-avatar';
+  avatarDiv.textContent = role === 'bot' ? '🤖' : '👤';
+
+  const right = document.createElement('div');
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.innerHTML = content.replace(/\n/g, '<br>');
+  const time = document.createElement('div');
+  time.className = 'bubble-time';
+  time.textContent = getTime();
+
+  right.appendChild(bubble);
+  right.appendChild(time);
+  div.appendChild(avatarDiv);
+  div.appendChild(right);
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showTyping() {
+  const msgs = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'typing-indicator';
+  div.id = 'typing';
+  div.innerHTML = `<div class="msg-avatar" style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#4f8ef7,#7c5cfc);display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;">🤖</div><div class="typing-dots"><span></span><span></span><span></span></div>`;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function hideTyping() {
+  const t = document.getElementById('typing');
+  if (t) t.remove();
+}
+
+function showCalendar(slots) {
+  const msgs = document.getElementById('messages');
+  const card = document.createElement('div');
+  card.className = 'calendar-card';
+  card.innerHTML = `<div class="cal-header">📅 Available Slots — Next 3 Days</div><div class="cal-slots" id="calSlots"></div>`;
+  msgs.appendChild(card);
+
+  const grid = card.querySelector('#calSlots');
+  slots.forEach((slot, i) => {
+    const s = document.createElement('div');
+    s.className = 'cal-slot';
+    s.textContent = slot;
+    s.onclick = () => {
+      document.querySelectorAll('.cal-slot').forEach(x => x.classList.remove('selected'));
+      s.classList.add('selected');
+      selectedSlot = slot;
+      // Show confirm after selection
+      setTimeout(() => {
+        pendingBooking = { slot, name: userName, email: userEmail };
+        addMessage('bot', null, { type: 'confirmCard', booking: pendingBooking });
+        msgs.scrollTop = msgs.scrollHeight;
+      }, 300);
+    };
+    grid.appendChild(s);
+  });
+
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showConfirmCard(booking) {
+  const msgs = document.getElementById('messages');
+  const card = document.createElement('div');
+  card.className = 'confirm-card';
+  card.innerHTML = `
+    <div class="conf-title">✅ Almost there! Confirm your booking</div>
+    <div class="conf-row">📅 <strong>${booking.slot}</strong></div>
+    <div class="conf-row">👤 Name: <strong>${booking.name || 'Your name'}</strong></div>
+    <div class="conf-row">📧 Email: <strong>${booking.email || 'Your email'}</strong></div>
+    <div class="conf-row">🎯 Type: <strong>Product Demo / Onboarding Call</strong></div>
+    <div class="conf-btns">
+      <button class="conf-btn primary" onclick="confirmBooking(this)">Confirm Booking 🚀</button>
+      <button class="conf-btn secondary" onclick="cancelBooking(this)">Pick Another Time</button>
+    </div>
+  `;
+  msgs.appendChild(card);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function confirmBooking(btn) {
+  btn.closest('.confirm-card').remove();
+  addMessage('bot', `🎉 You're all set! Your demo is booked for <strong>${selectedSlot}</strong>. A calendar invite is heading to your inbox right now. Can't wait to show you what FlowSync can do — you're gonna love it! 😄`);
+  setTimeout(() => {
+    addMessage('bot', `Anything else I can help you with?`);
+    addMessage('bot', null, { type: 'quickReplies', options: ['Learn about pricing', 'Get help with setup', "That's all, thanks!"] });
+  }, 800);
+}
+
+function cancelBooking(btn) {
+  btn.closest('.confirm-card').remove();
+  addMessage('bot', "No worries! Let me pull up the slots again — take your pick:");
+  showCalendar(generateSlots());
+}
+
+function generateSlots() {
+  const days = ['Tomorrow', 'Wed, Mar 5', 'Thu, Mar 6'];
+  const times = ['9:00 AM', '11:00 AM', '2:00 PM', '4:00 PM'];
+  const slots = [];
+  days.forEach(d => {
+    const t = times[Math.floor(Math.random() * 2)];
+    const t2 = times[2 + Math.floor(Math.random() * 2)];
+    slots.push(`${d} · ${t}`);
+    slots.push(`${d} · ${t2}`);
+  });
+  return slots.slice(0, 6);
+}
+
+async function callClaude(userMsg) {
+  conversationHistory.push({ role: 'user', content: userMsg });
+  await new Promise(r => setTimeout(r, 600 + Math.random() * 500));
+  const reply = getFallbackReply(userMsg);
+  conversationHistory.push({ role: 'assistant', content: reply });
+  return reply;
+}
+
+function getFallbackReply(msg) {
+  const lower = msg.toLowerCase();
+  if (lower.includes('price') || lower.includes('cost') || lower.includes('plan')) {
+    return "Great question! FlowSync has three plans 💰 — Starter at $29/mo, Pro at $79/mo, and Business at $199/mo. Want me to book a demo so we can walk you through which one fits best?";
+  }
+  if (extractBookingIntent(msg)) {
+    return "Absolutely, let's get that booked! 🎉 Could you share your name and email so I can send you a calendar invite?";
+  }
+  if (lower.includes('hello') || lower.includes('hi') || lower.includes('hey')) {
+    return "Hey hey! 👋 So glad you're here. What can I help you with today?";
+  }
+  if (lower.includes('support') || lower.includes('help') || lower.includes('issue') || lower.includes('problem')) {
+    return "Oh no, let's get that sorted! 🛠️ Can you tell me a bit more about what's going on? I'm here to help!";
+  }
+  if (lower.includes('feature') || lower.includes('integration') || lower.includes('api')) {
+    return "FlowSync integrates with 50+ tools including Slack, GitHub, Jira, and more. Want to book a demo to see everything live? It's way more impressive in action! 😄";
+  }
+  if (lower.includes('cancel') || lower.includes('refund')) {
+    return "Totally understand! You can cancel anytime from your account settings — no hidden fees, no drama. Want me to connect you with our team for more help?";
+  }
+  if (lower.includes('thank') || lower.includes('bye') || lower.includes('great')) {
+    return "You're so welcome! 😊 It was a pleasure helping you. Have an amazing day — and don't hesitate to reach out anytime!";
+  }
+  return "That's a great point! I'd love to give you a full answer — the best way is to book a quick demo with our team. Want me to find you a time that works? 📅";
+}
+
+function extractBookingIntent(msg) {
+  const lower = msg.toLowerCase();
+  return lower.includes('book') || lower.includes('demo') || lower.includes('schedule') ||
+         lower.includes('appointment') || lower.includes('call') || lower.includes('meeting') ||
+         lower.includes('onboarding') || lower.includes('slot');
+}
+
+async function handleUserMessage(text) {
+  if (!text.trim()) return;
+  addMessage('user', text);
+
+  // Extract name/email from messages
+  const emailMatch = text.match(/[\w.-]+@[\w.-]+\.\w+/);
+  if (emailMatch) userEmail = emailMatch[0];
+  const nameMatch = text.match(/(?:i'm|i am|my name is|name's)\s+([A-Z][a-z]+)/i);
+  if (nameMatch) userName = nameMatch[1];
+
+  if (text.toLowerCase() === "that's all, thanks!" || text.toLowerCase().includes("goodbye") || text.toLowerCase().includes("bye")) {
+    setTimeout(() => {
+      addMessage('bot', "Awesome! Have a great day! If you ever need help again, I'm just a message away. 👋😊");
+    }, 600);
+    return;
+  }
+
+  showTyping();
+  const reply = await callClaude(text);
+  hideTyping();
+  addMessage('bot', reply);
+
+  // If booking intent detected and no slot shown yet
+  if (extractBookingIntent(text) && !selectedSlot) {
+    if (!userName || !userEmail) {
+      setTimeout(() => {
+        if (!userName || !userEmail) {
+          addMessage('bot', "Quick question — could you share your name and email? That way I can send you a calendar invite! 📧");
+        }
+      }, 500);
+    } else {
+      setTimeout(() => {
+        addMessage('bot', "Let me show you what's available:");
+        addMessage('bot', null, { type: 'calendar', slots: generateSlots() });
+      }, 500);
+    }
+  }
+
+  // After getting name+email, show calendar if booking was pending
+  if (userName && userEmail && extractBookingIntent(conversationHistory.map(m=>m.content).join(' ')) && !selectedSlot) {
+    const lastBotMsg = conversationHistory.filter(m=>m.role==='assistant').slice(-1)[0]?.content || '';
+    if (lastBotMsg.toLowerCase().includes('slot') || lastBotMsg.toLowerCase().includes('available') || lastBotMsg.toLowerCase().includes('time')) {
+      setTimeout(() => {
+        showCalendar(generateSlots());
+      }, 400);
+    }
+  }
+}
+
+async function sendMessage() {
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  input.style.height = 'auto';
+  await handleUserMessage(text);
+}
+
+// Enter key handling
+document.getElementById('userInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+// Auto-resize textarea
+document.getElementById('userInput').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 100) + 'px';
+});
+
+// Initial greeting
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    addMessage('bot', "Hey there! 👋 I'm <strong>Aria</strong>, your FlowSync support buddy.");
+    setTimeout(() => {
+      addMessage('bot', "I can help you book a demo, schedule an onboarding call, answer questions about FlowSync — basically whatever you need! What can I do for you today?");
+      setTimeout(() => {
+        addMessage('bot', null, { type: 'quickReplies', options: ['📅 Book a demo', '💬 Ask a question', '💰 See pricing', '🛠️ Get support'] });
+      }, 400);
+    }, 700);
+  }, 400);
+});
+</script>
+</body>
+</html>
